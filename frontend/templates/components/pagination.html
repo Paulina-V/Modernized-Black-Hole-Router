@@ -1,0 +1,151 @@
+{# Pagination Component - Handles pagination controls and page selector modal #}
+{# Supports both direct query parameters and url_for() patterns #}
+
+{% if total_pages > 1 %}
+<div id="pagination" class="mt-3">
+  {% if current_page > 1 %}
+    {% if url_for_pattern %}
+      <a href="{{ url_for(url_for_pattern, page=current_page - 1, **url_for_args) }}" class="btn btn-outline-primary">&laquo; Prev</a>
+    {% else %}
+      <a href="?page={{ current_page - 1 }}{% if request.args.get('search') %}&search={{ request.args.get('search') }}{% endif %}{% if request.args.get('sort') %}&sort={{ request.args.get('sort') }}&order={{ request.args.get('order') }}{% endif %}{% if request.args.get('role') %}&role={{ request.args.get('role') }}{% endif %}{% if request.args.get('limit') %}&limit={{ request.args.get('limit') }}{% endif %}" class="btn btn-outline-primary">&laquo; Prev</a>
+    {% endif %}
+  {% else %}
+    <button class="btn btn-outline-primary disabled">&laquo; Prev</button>
+  {% endif %}
+
+  {% set window_size = 2 %}
+  {% set start_page = (1 if (current_page - window_size) < 1 else (current_page - window_size)) %}
+  {% set end_page = total_pages if (current_page + window_size) > total_pages else (current_page + window_size) %}
+
+  {% if start_page > 1 %}
+    {% if url_for_pattern %}
+      <a href="{{ url_for(url_for_pattern, page=1, **url_for_args) }}" class="btn btn-outline-primary">1</a>
+    {% else %}
+      <a href="?page=1{% if request.args.get('search') %}&search={{ request.args.get('search') }}{% endif %}{% if request.args.get('sort') %}&sort={{ request.args.get('sort') }}&order={{ request.args.get('order') }}{% endif %}{% if request.args.get('role') %}&role={{ request.args.get('role') }}{% endif %}{% if request.args.get('limit') %}&limit={{ request.args.get('limit') }}{% endif %}" class="btn btn-outline-primary">1</a>
+    {% endif %}
+    {% if start_page > 2 %}
+      <button type="button" class="btn btn-outline-primary page-selector-btn" data-start="2" data-end="{{ start_page - 1 }}" data-type="start">...</button>
+    {% endif %}
+  {% endif %}
+
+  {% for page_num in range(start_page, end_page + 1) %}
+    {% if page_num == current_page %}
+      <button class="btn btn-primary">{{ page_num }}</button>
+    {% else %}
+      {% if url_for_pattern %}
+        <a href="{{ url_for(url_for_pattern, page=page_num, **url_for_args) }}" class="btn btn-outline-primary">{{ page_num }}</a>
+      {% else %}
+        <a href="?page={{ page_num }}{% if request.args.get('search') %}&search={{ request.args.get('search') }}{% endif %}{% if request.args.get('sort') %}&sort={{ request.args.get('sort') }}&order={{ request.args.get('order') }}{% endif %}{% if request.args.get('role') %}&role={{ request.args.get('role') }}{% endif %}{% if request.args.get('limit') %}&limit={{ request.args.get('limit') }}{% endif %}" class="btn btn-outline-primary">{{ page_num }}</a>
+      {% endif %}
+    {% endif %}
+  {% endfor %}
+
+  {% if end_page < total_pages %}
+    {% if end_page < total_pages - 1 %}
+      <button type="button" class="btn btn-outline-primary page-selector-btn" data-start="{{ end_page + 1 }}" data-end="{{ total_pages - 1 }}" data-type="end">...</button>
+    {% endif %}
+    {% if url_for_pattern %}
+      <a href="{{ url_for(url_for_pattern, page=total_pages, **url_for_args) }}" class="btn btn-outline-primary">{{ total_pages }}</a>
+    {% else %}
+      <a href="?page={{ total_pages }}{% if request.args.get('search') %}&search={{ request.args.get('search') }}{% endif %}{% if request.args.get('sort') %}&sort={{ request.args.get('sort') }}&order={{ request.args.get('order') }}{% endif %}{% if request.args.get('role') %}&role={{ request.args.get('role') }}{% endif %}{% if request.args.get('limit') %}&limit={{ request.args.get('limit') }}{% endif %}" class="btn btn-outline-primary">{{ total_pages }}</a>
+    {% endif %}
+  {% endif %}
+
+  {% if current_page < total_pages %}
+    {% if url_for_pattern %}
+      <a href="{{ url_for(url_for_pattern, page=current_page + 1, **url_for_args) }}" class="btn btn-outline-primary">Next &raquo;</a>
+    {% else %}
+      <a href="?page={{ current_page + 1 }}{% if request.args.get('search') %}&search={{ request.args.get('search') }}{% endif %}{% if request.args.get('sort') %}&sort={{ request.args.get('sort') }}&order={{ request.args.get('order') }}{% endif %}{% if request.args.get('role') %}&role={{ request.args.get('role') }}{% endif %}{% if request.args.get('limit') %}&limit={{ request.args.get('limit') }}{% endif %}" class="btn btn-outline-primary">Next &raquo;</a>
+    {% endif %}
+  {% else %}
+    <button class="btn btn-outline-primary disabled">Next &raquo;</button>
+  {% endif %}
+</div>
+{% endif %}
+
+<!-- Page Selector Modal -->
+<div class="modal fade" id="pageSelectorModal" tabindex="-1" aria-labelledby="pageSelectorModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="pageSelectorModalLabel">Select Page</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label for="pageInput" class="form-label">Go to page:</label>
+          <div class="input-group">
+            <input type="number" class="form-control" id="pageInput" min="1" max="{{ total_pages }}" placeholder="Enter page number">
+            <button class="btn btn-primary" type="button" onclick="goToPage()">Go</button>
+          </div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Or select from pages:</label>
+          <div id="pageButtons" class="d-flex flex-wrap gap-1 page-buttons-container">
+            <!-- Page buttons will be populated here -->
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  .page-button {
+    min-width: 40px;
+    margin: 2px;
+  }
+  .page-buttons-container {
+    max-height: 300px;
+    overflow-y: auto;
+  }
+</style>
+
+<script>
+// Page selector functionality
+document.addEventListener('DOMContentLoaded', function() {
+  // Handle page selector button clicks
+  document.querySelectorAll('.page-selector-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+      const start = parseInt(this.dataset.start);
+      const end = parseInt(this.dataset.end);
+      const type = this.dataset.type;
+      
+      // Populate modal with page buttons
+      const pageButtons = document.getElementById('pageButtons');
+      pageButtons.innerHTML = '';
+      
+      for (let i = start; i <= end; i++) {
+        const pageBtn = document.createElement('button');
+        pageBtn.className = 'btn btn-outline-primary page-button';
+        pageBtn.textContent = i;
+        pageBtn.onclick = function() {
+          goToSpecificPage(i);
+        };
+        pageButtons.appendChild(pageBtn);
+      }
+      
+      // Show modal
+      const modal = new bootstrap.Modal(document.getElementById('pageSelectorModal'));
+      modal.show();
+    });
+  });
+});
+
+function goToPage() {
+  const pageInput = document.getElementById('pageInput');
+  const page = parseInt(pageInput.value);
+  if (page >= 1 && page <= {{ total_pages }}) {
+    goToSpecificPage(page);
+  }
+}
+
+function goToSpecificPage(page) {
+  const currentUrl = new URL(window.location);
+  currentUrl.searchParams.set('page', page);
+  window.location.href = currentUrl.toString();
+}
+</script> 

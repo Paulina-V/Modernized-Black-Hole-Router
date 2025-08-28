@@ -1,0 +1,22 @@
+# Byte-compiled / cache
+__pycache__/
+*.py[cod]
+*.egg-info/
+*.dist-info/
+
+# Virtual environment
+venv/
+.env/
+.venv/
+.env
+
+# Pip
+pip-wheel-metadata/
+pip-selfcheck.json
+
+#SSL
+cert.pem
+key.pem
+
+*.csv
+*.log

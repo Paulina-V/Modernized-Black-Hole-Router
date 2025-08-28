@@ -1,0 +1,60 @@
+version: "3.8"
+
+services:
+  postgres-db:
+    image: postgres:latest
+    container_name: postgres-db
+    restart: always
+    environment:
+      POSTGRES_USER: blackhole_admin
+      POSTGRES_PASSWORD: iywtpwftbcpptit
+      POSTGRES_DB: blackhole_db
+    ports:
+      - "54321:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  # Shared base image for all Python services
+  blackhole-base:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    image: blackhole-base:latest
+    container_name: blackhole-base
+    # This service is just for building the base image
+    command: ["echo", "Base image built successfully"]
+
+  blackhole-app:
+    image: blackhole-base:latest
+    container_name: blackhole-container
+    depends_on:
+      postgres-db:
+        condition: service_started
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://blackhole_admin:iywtpwftbcpptit@postgres-db:5432/blackhole_db
+      SDN_API_HOST: fake-sdn:8081
+    ports:
+      - "8080:8080"
+    command: ["./backend/start.sh"]
+    volumes:
+      - ./backend/db/data:/app/db/data:Z
+      - ./cert.pem:/app/cert.pem:ro
+      - ./key.pem:/app/key.pem:ro
+
+  data-init:
+    image: blackhole-base:latest
+    container_name: data-init
+    depends_on:
+      - postgres-db
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://blackhole_admin:iywtpwftbcpptit@postgres-db:5432/blackhole_db
+    command: ["python", "db/data/loadData.py"]
+    volumes:
+      - ./backend/db/data:/app/db/data:Z
+
+volumes:
+  postgres_data:

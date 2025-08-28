@@ -1,0 +1,31 @@
+version: "3.8"
+
+services:
+  blackhole-base:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    image: blackhole-base:latest
+    container_name: blackhole-base-sdn
+    command: ["echo", "Base image built successfully"]
+
+  fake-sdn:
+    image: blackhole-base:latest
+    container_name: fake-sdn
+    restart: always
+    ports:
+      - "8081:8081"
+    command: ["python", "fake_sdn.py"]
+    working_dir: /app
+    volumes:
+      - ./backend:/app:Z
+    environment:
+      - PYTHONPATH=/app
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8081/api/v1/policies"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    depends_on:
+      - blackhole-base 

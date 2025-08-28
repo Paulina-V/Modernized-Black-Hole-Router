@@ -1,0 +1,144 @@
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet" />
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+
+<div class="sidebar" id="sidebar">
+  <div>
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <div class="logo">
+        <img src="{{ url_for('static', filename='images/bhrLogo.png') }}" alt="{{ config.system_name }} Logo">
+      </div>
+      <button id="sidebarCollapseBtn" class="btn btn-sm btn-light" style="margin-left: 8px;" title="Collapse sidebar">
+        <i class="bi bi-chevron-left"></i>
+      </button>
+    </div>
+    <ul class="nav-links">
+      <li class="nav-item"><a href="/dashboard"><i class="bi bi-house-door-fill"></i> <span class="sidebar-label">Home</span></a></li>
+      <li class="nav-item"><a href="/blocklist"><i class="bi bi-shield-fill-exclamation"></i> <span class="sidebar-label">Blocklist</span></a></li>
+      <li class="nav-item"><a href="/safelist"><i class="bi bi-shield-check"></i> <span class="sidebar-label">Safelist</span></a></li>
+
+      <!-- Tokens button: visible to all authenticated users -->
+      <li class="nav-item" id="tokensLink" style="display: none;">
+        <a href="/tokens"><i class="bi bi-key-fill"></i> <span class="sidebar-label">Tokens</span></a>
+      </li>
+
+      <!-- Users button: visible to admins only -->
+      <li class="nav-item" id="usersLink" style="display: none;">
+        <a href="/users"><i class="bi bi-people-fill"></i> <span class="sidebar-label">Users</span></a>
+      </li>
+    </ul>
+  </div>
+  <div>
+    <div class="dark-mode-toggle" style="margin-bottom: 16px; text-align: center;">
+      <button id="darkModeToggle" class="btn btn-secondary" style="width: 100%;">
+        <i id="darkModeIcon" class="bi bi-moon"></i> <span class="sidebar-label" id="darkModeText">Dark Mode</span>
+      </button>
+    </div>
+    <button class="logout-btn" id="authBtn" style="width: 100%;"><i class="bi bi-box-arrow-right"></i> <span class="sidebar-label" id="logoutLabel">Log Out</span></button>
+  </div>
+</div>
+
+<div class="main-content">
+<script>
+// Dark mode toggle logic
+function setDarkMode(enabled) {
+  const icon = document.getElementById('darkModeIcon');
+  const text = document.getElementById('darkModeText');
+  if (enabled) {
+    document.body.classList.add('dark-mode');
+    localStorage.setItem('darkMode', 'enabled');
+    icon.className = 'bi bi-brightness-high';
+    if (text) text.textContent = 'Light Mode';
+  } else {
+    document.body.classList.remove('dark-mode');
+    localStorage.setItem('darkMode', 'disabled');
+    icon.className = 'bi bi-moon';
+    if (text) text.textContent = 'Dark Mode';
+  }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    const authBtn = document.getElementById('authBtn');
+    const usersLink = document.getElementById('usersLink');
+    const tokensLink = document.getElementById('tokensLink');
+
+    // Check login status via API
+    fetch('/auth/status')
+        .then(response => response.json())
+        .then(data => {
+            const logoutLabel = document.getElementById('logoutLabel');
+            if (data.authenticated) {
+                logoutLabel.textContent = 'Log Out';
+                authBtn.onclick = function() {
+                    authBtn.disabled = true;
+                    logoutLabel.textContent = 'Logging out...';
+
+                    fetch('/auth/logout', { method: 'POST' })
+                        .then(() => window.location.href = '/auth/')
+                        .catch(() => {
+                            alert('Logout failed');
+                            authBtn.disabled = false;
+                            logoutLabel.textContent = 'Log Out';
+                        });
+
+                };
+
+                // Show Tokens to all authenticated users
+                tokensLink.style.display = '';
+
+                // Show Users only to admins
+                if (data.role && data.role.toLowerCase() === 'admin') {
+                    usersLink.style.display = '';
+                } else {
+                    usersLink.style.display = 'none';
+                }
+            } else {
+                logoutLabel.textContent = 'Log In';
+                authBtn.onclick = function() {
+                    window.location.href = '/auth/';
+                };
+                usersLink.style.display = 'none';
+                tokensLink.style.display = 'none';
+            }
+        })
+        .catch(error => {
+            console.error('Auth status check failed:', error);
+            const logoutLabel = document.getElementById('logoutLabel');
+            logoutLabel.textContent = 'Log In';
+            authBtn.onclick = function() {
+                window.location.href = '/auth/';
+            };
+            usersLink.style.display = 'none';
+            tokensLink.style.display = 'none';
+        });
+
+  // Dark mode toggle setup
+  const darkModeToggle = document.getElementById('darkModeToggle');
+  if (localStorage.getItem('darkMode') === 'enabled') {
+    setDarkMode(true);
+  }
+  darkModeToggle.addEventListener('click', function() {
+    setDarkMode(!document.body.classList.contains('dark-mode'));
+  });
+
+  // Sidebar collapse logic
+  const sidebar = document.getElementById('sidebar');
+  const collapseBtn = document.getElementById('sidebarCollapseBtn');
+  function setSidebarCollapsed(collapsed) {
+    if (collapsed) {
+      sidebar.classList.add('collapsed');
+      collapseBtn.innerHTML = '<i class="bi bi-chevron-right"></i>';
+      localStorage.setItem('sidebarCollapsed', 'true');
+    } else {
+      sidebar.classList.remove('collapsed');
+      collapseBtn.innerHTML = '<i class="bi bi-chevron-left"></i>';
+      localStorage.setItem('sidebarCollapsed', 'false');
+    }
+  }
+  if (localStorage.getItem('sidebarCollapsed') === 'true') {
+    setSidebarCollapsed(true);
+  }
+  collapseBtn.addEventListener('click', function() {
+    setSidebarCollapsed(!sidebar.classList.contains('collapsed'));
+  });
+});
+</script> 

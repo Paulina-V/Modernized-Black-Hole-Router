@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>User Manager</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+{% include 'components/sidebar.html' %}
+{% from 'components/search.html' import search_form %}
+{% set limit = request.args.get('limit', 10) | int %}
+<div class="container-fluid mt-5">
+  <div class="row">
+    <div class="col-12">
+  <h1 class="mb-4">User Management</h1>
+  {% include 'components/flash-messages.html' %}
+
+  {% call search_form(
+      search_placeholder="Enter Net ID",
+      search_value=search or '',
+      show_role_filter=true,
+      role_options=[
+          {'value': 'admin', 'label': 'Admin'},
+          {'value': 'editor', 'label': 'Editor'},
+          {'value': 'viewer', 'label': 'Viewer'}
+      ],
+      selected_role=role,
+      show_limit_selector=true,
+      selected_limit=limit,
+  ) %}
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#userModal"
+            onclick="openAddModal()">Add User</button>
+  {% endcall %}
+
+  <h2>All {{ role|capitalize if role else 'Users' }}</h2>
+  <div class="table-responsive">
+    <table class="table table-bordered table-striped align-middle">
+      <thead class="table-dark">
+        <tr>
+          {% for col, label in [('id', 'ID'), ('net_id', 'Net ID'), ('added_at', 'Added At')] %}
+          <th>
+            <a href="?sort={{ col }}&order={{ 'desc' if sort == col and order == 'asc' else 'asc' }}&search={{ search }}&role={{ role }}&limit={{ limit }}">
+              {{ label }}
+              {% if sort == col %}
+                {{ '↑' if order == 'asc' else '↓' }}
+              {% endif %}
+            </a>
+          </th>
+          {% endfor %}
+          <th>Tokens</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for user in users %}
+        <tr {% if not user.active %} class="revoked-user-row" {% endif %}>
+          <td>{{ user.id }}</td>
+          <td>{{ user.net_id }}</td>
+          <td>{{ user.added_at_local.strftime('%m/%d/%Y, %I:%M:%S %p') if user.added_at_local else '—' }}</td>
+          <td class="text-truncate" style="max-width: 300px">
+            {% if user.token_ids %}
+              {% for token_id in user.token_ids %}
+                <span class="badge bg-primary me-1">{{ token_id }}</span>
+              {% endfor %}
+              <small class="text-muted">({{ user.token_count }} token{{ 's' if user.token_count != 1 else '' }})</small>
+            {% else %}
+              <span class="text-muted">No tokens</span>
+            {% endif %}
+          </td>
+          <td>
+            <button class="btn btn-warning btn-sm me-1" data-bs-toggle="modal"
+                    data-bs-target="#userModal"
+                    onclick="openEditModal({{ user.id }}, '{{ user.net_id }}', '{{ user.role }}', {{ user.token_ids|tojson }})"
+                    {% if not user.active %} disabled {% endif %}>
+              Update
+            </button>
+
+            {% if user.active %}
+              <form method="post" action="{{ url_for('users.revoke_user', user_id=user.id) }}" style="display:inline;">
+                <button class="btn btn-danger btn-sm">Delete</button>
+              </form>
+            {% else %}
+              <form method="post" action="{{ url_for('users.reinstate_user', user_id=user.id) }}" style="display:inline;">
+                <button class="btn btn-success btn-sm">Reinstate</button>
+              </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% set total_pages = pages %}
+  {% set current_page = page %}
+  {% include 'components/pagination.html' %}
+
+  <!-- Unified Add/Edit Modal -->
+  <div class="modal fade" id="userModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+      <form method="post" id="userForm" class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="modalTitle">Add User</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" name="id" id="formUserId">
+          <div class="mb-3">
+            <label for="formNetId" class="form-label">Net ID</label>
+            <input type="text" class="form-control" name="net_id" id="formNetId" required>
+          </div>
+          <div class="mb-3" id="tokenField" style="display: none;">
+            <label for="formToken" class="form-label">Current Token IDs</label>
+            <div class="form-control" id="formToken" style="min-height: 38px; background-color: #f8f9fa;">
+              <span id="tokenBadges"></span>
+            </div>
+            <div class="form-text">Token IDs are managed automatically and cannot be edited.</div>
+          </div>
+          <div class="mb-3">
+            <label for="formRole" class="form-label">Role</label>
+            <select class="form-select" name="role" id="formRole" required>
+              <option value="admin">Admin</option>
+              <option value="editor">Editor</option>
+              <option value="viewer">Viewer</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="submit" class="btn btn-primary" id="formSubmitBtn">Add User</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+</div>
+</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  function openAddModal() {
+    document.getElementById('modalTitle').textContent = 'Add User';
+    document.getElementById('userForm').action = "{{ url_for('users.add_user') }}";
+    document.getElementById('formUserId').value = '';
+    document.getElementById('formNetId').value = '';
+    document.getElementById('formNetId').disabled = false;
+    document.getElementById('formRole').value = 'admin';
+    document.getElementById('formSubmitBtn').textContent = 'Add User';
+    document.getElementById('tokenField').style.display = 'none';
+  }
+
+  function openEditModal(id, net_id, role, token_ids) {
+    document.getElementById('modalTitle').textContent = 'Update User';
+    document.getElementById('userForm').action = `/users/edit/user/${id}`;
+    document.getElementById('formUserId').value = id;
+    document.getElementById('formNetId').value = net_id;
+    document.getElementById('formNetId').disabled = true;
+    document.getElementById('formRole').value = role;
+    document.getElementById('formSubmitBtn').textContent = 'Save Changes';
+    document.getElementById('tokenField').style.display = 'block';
+    
+    // Populate token badges
+    const tokenBadgesContainer = document.getElementById('tokenBadges');
+    if (token_ids && token_ids.length > 0) {
+      tokenBadgesContainer.innerHTML = token_ids.map(tokenId => 
+        `<span class="badge bg-primary me-1">${tokenId}</span>`
+      ).join('');
+    } else {
+      tokenBadgesContainer.innerHTML = '<span class="text-muted">No tokens</span>';
+    }
+  }
+
+  function copyToClipboard(text) {
+    navigator.clipboard.writeText(text).then(function() {
+      alert('Password copied to clipboard!');
+    }, function(err) {
+      alert('Failed to copy text: ' + err);
+    });
+  }
+</script>
+</body>
+</html>
